@@ -1,6 +1,6 @@
-const https = require("https");
+import https from "https";
 
-const mailSender = async (email, title, body) => {
+export const mailSender = async (email, title, body) => {
   const payload = JSON.stringify({
     sender: {
       name: "QuickBite",
@@ -54,4 +54,4 @@ const mailSender = async (email, title, body) => {
   });
 };
 
-module.exports = mailSender;
+export default mailSender;
