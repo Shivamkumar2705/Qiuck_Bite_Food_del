@@ -1,28 +1,57 @@
-// backend/utils/mailSender.js
-import nodemailer from 'nodemailer';
+const https = require("https");
 
-export const mailSender = async (email, title, body) => {
-  try {
-    let transporter = nodemailer.createTransport({
-      host: process.env.MAIL_HOST,
-      auth: {
-        user: process.env.MAIL_USER,
-        pass: process.env.MAIL_PASS,
+const mailSender = async (email, title, body) => {
+  const payload = JSON.stringify({
+    sender: {
+      name: "QuickBite",
+      email: process.env.MAIL_USER,
+    },
+    to: [
+      {
+        email: email,
       },
-      secure: false,
-    })
+    ],
+    subject: title,
+    htmlContent: body,
+  });
 
-    let info = await transporter.sendMail({
-      from: `"Studynotion | CodeHelp" <${process.env.MAIL_USER}>`, // sender address
-      to: `${email}`, // list of receivers
-      subject: `${title}`, // Subject line
-      html: `${body}`, // html body
-    })
-    console.log(info.response)
-    return info
-  } catch (error) {
-    console.log(error.message)
-    return error.message
-  }
-}
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        hostname: "api.brevo.com",
+        path: "/v3/smtp/email",
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "api-key": (process.env.BREVO_API_KEY || "").replace(/[^a-zA-Z0-9-]/g, ""),
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(payload),
+        },
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (chunk) => {
+          data += chunk;
+        });
+        res.on("end", () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve(JSON.parse(data));
+          } else {
+            console.log(data);
+            reject(new Error(data || "Failed to send email"));
+          }
+        });
+      }
+    );
 
+    req.on("error", (error) => {
+      console.log(error.message);
+      reject(error);
+    });
+
+    req.write(payload);
+    req.end();
+  });
+};
+
+module.exports = mailSender;
